@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Sistema de Gestión - Dashboard con KPIs</title>
+    <link rel="stylesheet" href="estilos_limpio.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<h2>Sistema de Gestión de Pedidos Bellatin</h2>
+
+<!-- BARRA DE SINCRONIZACIÓN CON GOOGLE SHEETS -->
+<div class="sync-bar">
+    <div class="sync-left">
+        <span id="sync-status-dot" class="status-dot"></span>
+        <span id="sync-status-text">Conectando con Google Sheets...</span>
+    </div>
+    <div class="sync-right">
+        <span class="sync-timer">🔄 Próxima sync en <strong id="sync-countdown">30</strong>s</span>
+        <button id="btn-sync" onclick="sincronizarDesdeSheets()" class="btn-sync-manual">
+            ↻ Sincronizar ahora
+        </button>
+    </div>
+</div>
+
+<!-- PESTAÑAS DE NAVEGACIÓN -->
+<div class="tabs">
+    <button class="tab-button active" onclick="cambiarTab('inventario')">📦 Inventario</button>
+    <button class="tab-button" onclick="cambiarTab('dashboard')">📊 Dashboard & KPIs</button>
+</div>
+
+<!-- TAB: INVENTARIO -->
+<div id="tab-inventario" class="tab-content active">
+    <form id="formulario">
+        <input type="hidden" id="id">
+        <input type="text" id="producto" placeholder="Producto" required>
+        <input type="number" id="cantidad" placeholder="Cantidad" required min="0">
+        <select id="sede" required>
+            <option value="">Seleccionar Sede</option>
+            <option value="Centro">Centro</option>
+            <option value="Bustamante">Bustamante</option>
+            <option value="Cerro Colorado">Cerro Colorado</option>
+            <option value="Sachaca">Sachaca</option>
+            <option value="Express">Express</option>
+            <option value="Paseo Central">Paseo Central</option>
+            <option value="Guardia Civil">Guardia Civil</option>
+        </select>
+        <button type="submit">Guardar</button>
+    </form>
+
+    <!-- BUSCADOR -->
+    <div class="buscador">
+        <input type="text" id="buscar" placeholder="Buscar por producto o sede">
+        <button onclick="buscar()">Buscar</button>
+        <button onclick="mostrar()">Ver todo</button>
+        <button onclick="ordenar('producto')">Ordenar por Producto</button>
+        <button onclick="ordenar('sede')">Ordenar por Sede</button>
+        <button onclick="solicitud('cantidad')">Solicitud por Sede</button>
+    </div>
+
+    <!-- TABLA PRINCIPAL DE INVENTARIO -->
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Producto</th>
+                <th>Cantidad</th>
+                <th>Sede</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+                <th>Requerimientos</th>
+            </tr>
+        </thead>
+        <tbody id="tabla"></tbody>
+    </table>
+
+    <h3 id="total"></h3>
+
+    <!-- FIX #12 — Sección de pedidos urgentes con su tabla visible en la UI -->
+    <div class="ranking-container" style="margin-top: 10px;">
+        <h3>🛒 Pedidos Urgentes Sugeridos</h3>
+        <table class="ranking-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Producto</th>
+                    <th>Sede</th>
+                    <th>Stock Actual</th>
+                    <th>Punto de Reposición</th>
+                    <th>Cantidad a Pedir</th>
+                </tr>
+            </thead>
+            <tbody id="tabla-pedidos"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- TAB: DASHBOARD -->
+<div id="tab-dashboard" class="tab-content">
+    <div class="metricas-grid">
+        <div class="metric-card">
+            <div class="metric-icon">📦</div>
+            <div class="metric-info">
+                <div class="metric-label">Total Productos</div>
+                <div class="metric-value" id="metrica-total">0</div>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon">🏪</div>
+            <div class="metric-info">
+                <div class="metric-label">Sedes Activas</div>
+                <div class="metric-value" id="metrica-sedes">0</div>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon">⚠️</div>
+            <div class="metric-info">
+                <div class="metric-label">Alertas de Stock</div>
+                <div class="metric-value" id="metrica-alertas">0</div>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon">📈</div>
+            <div class="metric-info">
+                <div class="metric-label">Sede Top</div>
+                <div class="metric-value" id="metrica-top" style="font-size: 18px;">-</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="charts-grid">
+        <div class="chart-container">
+            <h3>📊 Stock por Sede</h3>
+            <canvas id="chartSedes"></canvas>
+        </div>
+        <div class="chart-container">
+            <h3>🍰 Distribución de Stock</h3>
+            <canvas id="chartDistribucion"></canvas>
+        </div>
+    </div>
+
+    <div class="charts-grid">
+        <div class="chart-container full-width">
+            <h3>📈 Comparativa de Productos por Sede</h3>
+            <canvas id="chartComparativa"></canvas>
+        </div>
+    </div>
+
+    <div class="ranking-container">
+        <h3>🏆 Ranking de Sedes por Stock Total</h3>
+        <table class="ranking-table">
+            <thead>
+                <tr>
+                    <th>Posición</th>
+                    <th>Sede</th>
+                    <th>Total Unidades</th>
+                    <th>% del Total</th>
+                    <th>Estado</th>
+                </tr>
+            </thead>
+            <tbody id="ranking-tbody"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ALERTAS -->
+<div id="alerta"></div>
+
+<script src="app_funcional.js"></script>
+</body>
+</html>
